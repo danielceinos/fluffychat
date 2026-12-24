@@ -515,6 +515,30 @@
         "type": "String",
         "placeholders": {}
     },
+    "savedToFavorites": "Guardado en Favoritos",
+    "@savedToFavorites": {
+        "type": "String",
+        "description": "Snackbar shown after a message was sent to the Favorites room",
+        "placeholders": {}
+    },
+    "openOriginalMessage": "Abrir mensaje original",
+    "@openOriginalMessage": {
+        "type": "String",
+        "description": "Link on a favorite message that opens the original one",
+        "placeholders": {}
+    },
+    "markAsFavorite": "Favorito",
+    "@markAsFavorite": {
+        "type": "String",
+        "description": "Action that saves the selected messages to the Favorites room",
+        "placeholders": {}
+    },
+    "favorites": "Favoritos",
+    "@favorites": {
+        "type": "String",
+        "description": "Name of the room that keeps the messages marked as favorite",
+        "placeholders": {}
+    },
     "fromJoining": "Desde que se unió",
     "@fromJoining": {
         "type": "String",

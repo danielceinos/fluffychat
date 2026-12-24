@@ -27,6 +27,28 @@ class ChatInputRow extends StatelessWidget {
 
   const ChatInputRow(this.controller, {super.key});
 
+  /// A selection action button. Several of them share the bar, so they have to
+  /// shrink instead of overflowing on narrow screens.
+  Widget _actionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+    ButtonStyle? style,
+    bool trailingIcon = false,
+  }) => Flexible(
+    fit: FlexFit.loose,
+    child: SizedBox(
+      height: height,
+      child: TextButton.icon(
+        style: style,
+        onPressed: onPressed,
+        icon: Icon(icon),
+        iconAlignment: trailingIcon ? IconAlignment.end : IconAlignment.start,
+        label: Text(label),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -68,68 +90,49 @@ class ChatInputRow extends StatelessWidget {
                   if (controller.selectedEvents.every(
                     (event) => event.status == EventStatus.error,
                   ))
-                    SizedBox(
-                      height: height,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: theme.colorScheme.error,
-                        ),
-                        onPressed: controller.deleteErrorEventsAction,
-                        child: Row(
-                          children: <Widget>[
-                            const Icon(Icons.delete_forever_outlined),
-                            Text(L10n.of(context).delete),
-                          ],
-                        ),
+                    _actionButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error,
                       ),
+                      icon: Icons.delete_forever_outlined,
+                      label: L10n.of(context).delete,
+                      onPressed: controller.deleteErrorEventsAction,
+                    )
+                  else ...[
+                    _actionButton(
+                      style: selectedTextButtonStyle,
+                      icon: Icons.keyboard_arrow_left_outlined,
+                      label: L10n.of(context).forward,
+                      onPressed: controller.forwardEventsAction,
+                    ),
+                    _actionButton(
+                      style: selectedTextButtonStyle,
+                      icon: Icons.star_outline,
+                      label: L10n.of(context).markAsFavorite,
+                      onPressed: controller.markAsFavoriteAction,
+                    ),
+                  ],
+                  if (controller.selectedEvents.length != 1)
+                    const SizedBox.shrink()
+                  else if (controller.selectedEvents.first
+                      .getDisplayEvent(controller.timeline!)
+                      .status
+                      .isSent)
+                    _actionButton(
+                      style: selectedTextButtonStyle,
+                      icon: Icons.keyboard_arrow_right,
+                      label: L10n.of(context).reply,
+                      trailingIcon: true,
+                      onPressed: controller.replyAction,
                     )
                   else
-                    SizedBox(
-                      height: height,
-                      child: TextButton(
-                        style: selectedTextButtonStyle,
-                        onPressed: controller.forwardEventsAction,
-                        child: Row(
-                          children: <Widget>[
-                            const Icon(Icons.keyboard_arrow_left_outlined),
-                            Text(L10n.of(context).forward),
-                          ],
-                        ),
-                      ),
+                    _actionButton(
+                      style: selectedTextButtonStyle,
+                      icon: Icons.send_outlined,
+                      label: L10n.of(context).tryToSendAgain,
+                      trailingIcon: true,
+                      onPressed: controller.sendAgainAction,
                     ),
-                  controller.selectedEvents.length == 1
-                      ? controller.selectedEvents.first
-                                .getDisplayEvent(controller.timeline!)
-                                .status
-                                .isSent
-                            ? SizedBox(
-                                height: height,
-                                child: TextButton(
-                                  style: selectedTextButtonStyle,
-                                  onPressed: controller.replyAction,
-                                  child: Row(
-                                    children: <Widget>[
-                                      Text(L10n.of(context).reply),
-                                      const Icon(Icons.keyboard_arrow_right),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            : SizedBox(
-                                height: height,
-                                child: TextButton(
-                                  style: selectedTextButtonStyle,
-                                  onPressed: controller.sendAgainAction,
-                                  child: Row(
-                                    children: <Widget>[
-                                      Text(L10n.of(context).tryToSendAgain),
-                                      const SizedBox(width: 4),
-                                      const Icon(Icons.send_outlined, size: 16),
-                                    ],
-                                  ),
-                                ),
-                              )
-                      : const SizedBox.shrink(),
                 ]
               : <Widget>[
                   const SizedBox(width: 8),

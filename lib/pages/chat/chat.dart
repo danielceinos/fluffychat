@@ -21,6 +21,7 @@ import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
+import 'package:fluffychat/utils/favorites_room.dart';
 import 'package:fluffychat/utils/file_selector.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
@@ -1305,6 +1306,37 @@ class ChatController extends State<ChatPageWithRoom>
     );
     if (!mounted) return;
     setState(() => selectedEvents.clear());
+  }
+
+  /// Sends the selected messages to the favorites room, creating it when it
+  /// does not exist yet.
+  Future<void> markAsFavoriteAction() async {
+    if (selectedEvents.isEmpty || timeline == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = L10n.of(context);
+    final result = await showFutureLoadingDialog(
+      context: context,
+      future: () async {
+        final room = await favoritesRoom(sendingClient, name: l10n.favorites);
+        for (final event in selectedEvents) {
+          await room.sendEvent(event.favoriteContent);
+        }
+      },
+    );
+    if (!mounted) return;
+    final failed = result.error != null;
+    // A failure can happen before the loading dialog is shown, so it is
+    // reported here instead of failing silently.
+    messenger.showSnackBar(
+      SnackBar(
+        showCloseIcon: true,
+        content: Text(
+          failed ? l10n.oopsSomethingWentWrong : l10n.savedToFavorites,
+        ),
+      ),
+    );
+    if (!failed) setState(() => selectedEvents.clear());
   }
 
   void sendAgainAction() {
