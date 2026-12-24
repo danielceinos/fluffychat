@@ -70,6 +70,57 @@ void main() {
           )
           as Map<String, Object?>;
 
+  group('favorite content', () {
+    test('links back to the original message', () async {
+      await addRoom('!origin:example.org');
+      final event = Event(
+        eventId: EventId(r'$original'),
+        content: {'msgtype': MessageTypes.Text, 'body': 'hello'},
+        senderId: UserId('@test:fakeServer.notExisting'),
+        type: EventTypes.Message,
+        room: client.rooms.single,
+        originServerTs: DateTime(2023),
+      );
+
+      final content = event.favoriteContent;
+      final link = content[favoriteFromContentKey] as String;
+
+      expect(content['body'], 'hello');
+      expect(
+        link.parseIdentifierIntoParts()?.primaryIdentifier,
+        '!origin:example.org',
+      );
+      expect(
+        link.parseIdentifierIntoParts()?.secondaryIdentifier,
+        r'$original',
+      );
+
+      final stored = Event(
+        eventId: EventId(r'$favorite'),
+        content: content,
+        senderId: event.senderId,
+        type: EventTypes.Message,
+        room: event.room,
+        originServerTs: DateTime(2023),
+      );
+      expect(stored.favoriteFrom, link);
+    });
+
+    test('is null for a regular message', () async {
+      await addRoom('!origin:example.org');
+      final event = Event(
+        eventId: EventId(r'$plain'),
+        content: {'msgtype': MessageTypes.Text, 'body': 'hello'},
+        senderId: UserId('@test:fakeServer.notExisting'),
+        type: EventTypes.Message,
+        room: client.rooms.single,
+        originServerTs: DateTime(2023),
+      );
+
+      expect(event.favoriteFrom, isNull);
+    });
+  });
+
   test('is created as a private room owned by the current account', () async {
     try {
       await favoritesRoom(client, name: 'Favoritos', waitForSync: false);

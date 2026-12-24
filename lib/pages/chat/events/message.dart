@@ -12,9 +12,11 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
+import 'package:fluffychat/utils/favorites_room.dart';
 import 'package:fluffychat/utils/file_description.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/string_color.dart';
+import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/member_actions_popup_menu_button.dart';
@@ -528,6 +530,36 @@ class Message extends StatelessWidget {
                                                     ),
                                                   );
                                                 },
+                                              ),
+                                            if (displayEvent.favoriteFrom
+                                                case final favoriteFrom?)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  left: 12,
+                                                  right: 16,
+                                                ),
+                                                child: TextButton.icon(
+                                                  onPressed: () => UrlLauncher(
+                                                    context,
+                                                    favoriteFrom,
+                                                  ).launchUrl(),
+                                                  icon: Icon(
+                                                    Icons.bookmark_outline,
+                                                    color: linkColor,
+                                                  ),
+                                                  label: Text(
+                                                    L10n.of(
+                                                      context,
+                                                    ).openOriginalMessage,
+                                                    style: TextStyle(
+                                                      color: linkColor,
+                                                      decoration: TextDecoration
+                                                          .underline,
+                                                      decorationColor:
+                                                          linkColor,
+                                                    ),
+                                                  ),
+                                                ),
                                               ),
                                             MessageContent(
                                               displayEvent,

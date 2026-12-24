@@ -521,6 +521,12 @@
         "description": "Snackbar shown after a message was sent to the Favorites room",
         "placeholders": {}
     },
+    "openOriginalMessage": "Abrir mensaje original",
+    "@openOriginalMessage": {
+        "type": "String",
+        "description": "Link on a favorite message that opens the original one",
+        "placeholders": {}
+    },
     "markAsFavorite": "Favorito",
     "@markAsFavorite": {
         "type": "String",

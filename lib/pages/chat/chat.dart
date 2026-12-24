@@ -1311,9 +1311,7 @@ class ChatController extends State<ChatPageWithRoom>
   /// Sends the selected messages to the favorites room, creating it when it
   /// does not exist yet.
   Future<void> markAsFavoriteAction() async {
-    if (selectedEvents.isEmpty) return;
-    final timeline = this.timeline;
-    if (timeline == null) return;
+    if (selectedEvents.isEmpty || timeline == null) return;
 
     final messenger = ScaffoldMessenger.of(context);
     final l10n = L10n.of(context);
@@ -1322,10 +1320,7 @@ class ChatController extends State<ChatPageWithRoom>
       future: () async {
         final room = await favoritesRoom(sendingClient, name: l10n.favorites);
         for (final event in selectedEvents) {
-          await room.sendEvent(
-            event.getDisplayEvent(timeline).content.copy()
-              ..remove('m.relates_to'),
-          );
+          await room.sendEvent(event.favoriteContent);
         }
       },
     );

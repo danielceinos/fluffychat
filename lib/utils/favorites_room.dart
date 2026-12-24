@@ -13,6 +13,36 @@ import 'package:matrix/matrix.dart';
 /// account has its own favorites room.
 const favoritesRoomType = 'im.fluffychat.favorites';
 
+/// Content key holding a link to the original message of a favorite. Clients
+/// ignore unknown keys, so other clients still render the plain content.
+const favoriteFromContentKey = 'im.fluffychat.favorite_from';
+
+extension FavoriteContentExtension on Event {
+  /// Content to store in the favorites room, linking back to this event.
+  ///
+  /// The `via` servers let the link resolve for users outside of the room.
+  Map<String, Object?> get favoriteContent {
+    final via = room
+        .getParticipants([Membership.join])
+        .map((user) => user.id.domain)
+        .nonNulls
+        .toSet()
+        .take(3)
+        .map((domain) => 'via=${Uri.encodeQueryComponent(domain)}')
+        .join('&');
+    final link =
+        'https://matrix.to/#/${Uri.encodeComponent(room.id)}'
+        '/${Uri.encodeComponent(eventId)}'
+        '${via.isEmpty ? '' : '?$via'}';
+    return content.copy()
+      ..remove('m.relates_to')
+      ..[favoriteFromContentKey] = link;
+  }
+
+  /// Link to the original message, when this message is a favorite.
+  String? get favoriteFrom => content[favoriteFromContentKey] as String?;
+}
+
 /// Returns the favorites room of [client], creating it on first use.
 ///
 /// [name] is only the visible room name, so it can be localized. The room is
