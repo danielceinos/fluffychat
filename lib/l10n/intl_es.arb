@@ -515,12 +515,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "forwarded": "Reenviado",
-    "@forwarded": {
-        "type": "String",
-        "description": "Link shown on a forwarded message that opens the original message",
-        "placeholders": {}
-    },
     "savedToFavorites": "Guardado en Favoritos",
     "@savedToFavorites": {
         "type": "String",

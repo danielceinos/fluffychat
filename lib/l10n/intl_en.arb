@@ -860,12 +860,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "forwarded": "Forwarded",
-    "@forwarded": {
-        "type": "String",
-        "description": "Link shown on a forwarded message that opens the original message",
-        "placeholders": {}
-    },
     "savedToFavorites": "Saved to Favorites",
     "@savedToFavorites": {
         "type": "String",
