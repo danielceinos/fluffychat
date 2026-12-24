@@ -44,7 +44,7 @@ class ChatInputRow extends StatelessWidget {
         onPressed: onPressed,
         icon: Icon(icon),
         iconAlignment: trailingIcon ? IconAlignment.end : IconAlignment.start,
-        label: Flexible(child: Text(label)),
+        label: Text(label),
       ),
     ),
   );

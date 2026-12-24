@@ -20,15 +20,13 @@ void main() {
           fit: FlexFit.loose,
           child: SizedBox(
             height: 56,
-            child: TextButton(
+            // TextButton.icon already wraps the label in a Flexible, so nesting
+            // another one breaks ParentData.
+            child: TextButton.icon(
               onPressed: () {},
-              child: Row(
-                mainAxisSize: .min,
-                children: [
-                  if (!trailing) ...[Icon(icon), Flexible(child: Text(label))],
-                  if (trailing) ...[Flexible(child: Text(label)), Icon(icon)],
-                ],
-              ),
+              icon: Icon(icon),
+              iconAlignment: trailing ? IconAlignment.end : IconAlignment.start,
+              label: Text(label),
             ),
           ),
         );
