@@ -860,6 +860,30 @@
         "type": "String",
         "placeholders": {}
     },
+    "forwarded": "Forwarded",
+    "@forwarded": {
+        "type": "String",
+        "description": "Link shown on a forwarded message that opens the original message",
+        "placeholders": {}
+    },
+    "savedToFavorites": "Saved to Favorites",
+    "@savedToFavorites": {
+        "type": "String",
+        "description": "Snackbar shown after a message was sent to the Favorites room",
+        "placeholders": {}
+    },
+    "markAsFavorite": "Favorite",
+    "@markAsFavorite": {
+        "type": "String",
+        "description": "Action that saves the selected messages to the Favorites room",
+        "placeholders": {}
+    },
+    "favorites": "Favorites",
+    "@favorites": {
+        "type": "String",
+        "description": "Name of the room that keeps the messages marked as favorite",
+        "placeholders": {}
+    },
     "fromJoining": "From joining",
     "@fromJoining": {
         "type": "String",

@@ -13,8 +13,10 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/file_description.dart';
+import 'package:fluffychat/utils/forwarded_message.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/string_color.dart';
+import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/member_actions_popup_menu_button.dart';
@@ -529,6 +531,15 @@ class Message extends StatelessWidget {
                                                   );
                                                 },
                                               ),
+                                            // Edits replace the content, so
+                                            // read the original event first.
+                                            if ((event.forwardedFrom ??
+                                                    displayEvent.forwardedFrom)
+                                                case final forwardedFrom?)
+                                              _ForwardedMessageLink(
+                                                forwardedFrom,
+                                                linkColor: linkColor,
+                                              ),
                                             MessageContent(
                                               displayEvent,
                                               textColor: textColor,
@@ -1036,4 +1047,31 @@ class __AnimateInState extends State<_AnimateIn> {
       child: _animationFinished ? widget.child : const SizedBox.shrink(),
     );
   }
+}
+
+/// The "Forwarded" link shown above the content of a forwarded message.
+/// Tapping it opens the original message, even in another room.
+class _ForwardedMessageLink extends StatelessWidget {
+  final ForwardedFrom forwardedFrom;
+  final Color linkColor;
+
+  const _ForwardedMessageLink(this.forwardedFrom, {required this.linkColor});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 12, right: 16, top: 4),
+    child: TextButton.icon(
+      onPressed: () =>
+          UrlLauncher(context, forwardedFrom.permalink).launchUrl(),
+      icon: Icon(Icons.forward_outlined, color: linkColor),
+      label: Text(
+        L10n.of(context).forwarded,
+        style: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          decorationColor: linkColor,
+        ),
+      ),
+    ),
+  );
 }

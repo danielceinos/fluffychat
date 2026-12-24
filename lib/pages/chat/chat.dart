@@ -22,6 +22,7 @@ import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
+import 'package:fluffychat/utils/forwarded_message.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
@@ -1287,24 +1288,59 @@ class ChatController extends State<ChatPageWithRoom>
     final timeline = this.timeline;
     if (timeline == null) return;
 
-    final forwardEvents = List<Event>.from(
-      selectedEvents,
-    ).map((event) => event.getDisplayEvent(timeline)).toList();
-
     await showScaffoldDialog(
       context: context,
       builder: (context) => ShareScaffoldDialog(
-        items: forwardEvents
-            .map(
-              (event) => ContentShareItem(
-                event.content.copy()..remove('m.relates_to'),
-              ),
-            )
-            .toList(),
+        items: _forwardedContents(timeline).map(ContentShareItem.new).toList(),
       ),
     );
     if (!mounted) return;
     setState(() => selectedEvents.clear());
+  }
+
+  /// Content of the selected messages, ready to be forwarded.
+  ///
+  /// The display event carries the latest edit, but the link to the original
+  /// has to be built from the original event, as the edit has its own id.
+  List<Map<String, Object?>> _forwardedContents(Timeline timeline) =>
+      selectedEvents.map((event) {
+        final content = event.getDisplayEvent(timeline).content.copy()
+          ..remove('m.relates_to');
+        return event.status.isSent ? event.forwardedContent : content;
+      }).toList();
+
+  /// Sends the selected messages to the favourites room, creating it when it
+  /// does not exist yet.
+  Future<void> markAsFavoriteAction() async {
+    if (selectedEvents.isEmpty) return;
+    final timeline = this.timeline;
+    if (timeline == null) return;
+
+    final contents = _forwardedContents(timeline);
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = L10n.of(context);
+    final result = await showFutureLoadingDialog(
+      context: context,
+      future: () async {
+        final room = await favoritesRoom(sendingClient, name: l10n.favorites);
+        for (final content in contents) {
+          await room.sendEvent(content);
+        }
+      },
+    );
+    if (!mounted) return;
+    final failed = result.error != null;
+    // A failure can happen before the loading dialog is shown, so it is
+    // reported here instead of failing silently.
+    messenger.showSnackBar(
+      SnackBar(
+        showCloseIcon: true,
+        content: Text(
+          failed ? l10n.oopsSomethingWentWrong : l10n.savedToFavorites,
+        ),
+      ),
+    );
+    if (!failed) setState(() => selectedEvents.clear());
   }
 
   void sendAgainAction() {
