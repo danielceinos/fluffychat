@@ -14,6 +14,7 @@ import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/file_description.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:fluffychat/utils/starred_messages.dart';
 import 'package:fluffychat/utils/string_color.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -414,10 +415,20 @@ class Message extends StatelessWidget {
                                             );
                                         if (existingReaction != null) {
                                           existingReaction.redactEvent();
+                                          updateStarredIndexForReaction(
+                                            event,
+                                            key: emoji,
+                                            starred: false,
+                                          );
                                         } else {
                                           event.room.sendReaction(
                                             event.eventId,
                                             emoji,
+                                          );
+                                          updateStarredIndexForReaction(
+                                            event,
+                                            key: emoji,
+                                            starred: true,
                                           );
                                         }
                                       }
@@ -695,6 +706,11 @@ class Message extends StatelessWidget {
                                                                   event.eventId,
                                                                   emoji,
                                                                 );
+                                                            updateStarredIndexForReaction(
+                                                              event,
+                                                              key: emoji,
+                                                              starred: true,
+                                                            );
                                                           },
                                                   ),
                                                 ),
@@ -837,6 +853,11 @@ class Message extends StatelessWidget {
                                                           shortcode:
                                                               emoji.shortcode,
                                                         );
+                                                    await updateStarredIndexForReaction(
+                                                      event,
+                                                      key: emoji.key,
+                                                      starred: true,
+                                                    );
                                                   },
                                                 ),
                                               ],

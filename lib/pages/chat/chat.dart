@@ -30,6 +30,7 @@ import 'package:fluffychat/utils/ogg_opus_remuxer.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
+import 'package:fluffychat/utils/starred_messages.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
@@ -198,6 +199,149 @@ class ChatController extends State<ChatPageWithRoom>
       _scrolledUp || timeline?.allowNewEvent == false;
 
   bool get selectMode => selectedEvents.isNotEmpty;
+
+  /// When true the event list only shows the messages starred by this account.
+  bool onlyStarredMessages = false;
+
+  /// The starred messages, loaded by ID from the room account data index.
+  ///
+  /// They are fetched on demand instead of walking the room history, so the
+  /// filter does not paginate the timeline.
+  List<Event>? starredEvents;
+
+  /// Event IDs of the index that are not loaded yet, in index order.
+  List<String> _pendingStarredEventIds = const [];
+
+  bool loadingStarredEvents = false;
+
+  bool get hasMoreStarredEvents => _pendingStarredEventIds.isNotEmpty;
+
+  bool get selectedEventsAllStarred =>
+      selectedEvents.isNotEmpty && selectedEvents.allStarred();
+
+  void toggleOnlyStarredMessages() {
+    final showStarred = !onlyStarredMessages;
+    setState(() {
+      onlyStarredMessages = showStarred;
+      selectedEvents.clear();
+      // Leaving the filter drops the loaded page, so coming back picks up the
+      // stars added or removed in the meantime.
+      if (!showStarred) {
+        starredEvents = null;
+        _pendingStarredEventIds = const [];
+      }
+    });
+    if (showStarred) loadStarredEvents();
+  }
+
+  /// Loads the next page of the room account data index, newest first.
+  ///
+  /// The index can be long and every message missing from the device cache
+  /// costs a request, so it is loaded in pages instead of all at once.
+  Future<void> loadStarredEvents() async {
+    final timeline = this.timeline;
+    if (timeline == null || loadingStarredEvents) return;
+
+    setState(() => loadingStarredEvents = true);
+
+    if (starredEvents == null) {
+      // Reactions of the loaded timeline are the most recent truth for those
+      // messages, so the index is backfilled before reading it.
+      try {
+        await syncStarredIndexFromTimeline(timeline);
+      } catch (e, s) {
+        Logs().w('Unable to sync the starred messages index', e, s);
+      }
+      // The index is appended to, so the most recently starred come last.
+      _pendingStarredEventIds = room.starredEventIds.toList().reversed.toList();
+      starredEvents = [];
+    }
+
+    final batch = _pendingStarredEventIds.take(_starredEventsPageSize).toList();
+    _pendingStarredEventIds = _pendingStarredEventIds
+        .skip(_starredEventsPageSize)
+        .toList();
+
+    final events = <Event>[];
+    final staleEventIds = <String>{};
+    for (final eventId in batch) {
+      final event = await _loadStarredEvent(timeline, eventId, staleEventIds);
+      if (event != null) events.add(event);
+    }
+
+    if (staleEventIds.isNotEmpty) {
+      try {
+        await room.setStarredEventIds(
+          room.starredEventIds.difference(staleEventIds),
+        );
+      } catch (e, s) {
+        Logs().w('Unable to clean up the starred messages index', e, s);
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      starredEvents = [...?starredEvents, ...events]..sort(_newestFirst);
+      loadingStarredEvents = false;
+    });
+  }
+
+  static const _starredEventsPageSize = 20;
+
+  static int _newestFirst(Event a, Event b) =>
+      b.originServerTs.compareTo(a.originServerTs);
+
+  Future<Event?> _loadStarredEvent(
+    Timeline timeline,
+    String eventId,
+    Set<String> staleEventIds,
+  ) async {
+    try {
+      final event = await timeline.getEventById(EventId(eventId));
+      // The index outlives its messages: a redacted message and one deleted
+      // from the server are dropped from it.
+      if (event == null || event.redacted) {
+        staleEventIds.add(eventId);
+        return null;
+      }
+      return event;
+    } catch (e, s) {
+      Logs().w('Unable to load the starred message $eventId', e, s);
+      return null;
+    }
+  }
+
+  /// The events shown in the event list, optionally limited to the starred
+  /// ones. The starred ones are loaded by ID, so they do not depend on the
+  /// timeline that happens to be loaded.
+  List<Event> visibleEvents(
+    Timeline timeline, {
+    String? exceptionEventId,
+    String? threadId,
+  }) {
+    if (!onlyStarredMessages) {
+      return timeline.events.filterByVisibleInGui(
+        exceptionEventId: exceptionEventId,
+        threadId: threadId,
+      );
+    }
+    // The index is read again on every build, so stars removed since the last
+    // load disappear at once, for example by tapping the star reaction.
+    final starredEventIds = room.starredEventIds;
+    final loaded = (starredEvents ?? const <Event>[]).filterByStarred(
+      starredEventIds,
+    );
+    // A message starred in the loaded timeline may not be part of the index
+    // snapshot yet, so it is appended instead of waiting for a reload.
+    final loadedIds = loaded.map((event) => event.eventId).toSet();
+    final justStarred = timeline.events
+        .filterByVisibleInGui(threadId: threadId)
+        .filterByStarred(starredEventIds)
+        .where((event) => !loadedIds.contains(event.eventId))
+        .toList();
+    if (justStarred.isEmpty) return loaded;
+    return [...loaded, ...justStarred]..sort(_newestFirst);
+  }
 
   final int _loadHistoryCount = 100;
 
@@ -1282,6 +1426,39 @@ class ChatController extends State<ChatPageWithRoom>
     );
   }
 
+  /// Stars the selected messages, or unstars them when every one of them is
+  /// already starred.
+  Future<void> toggleStarredEventsAction() async {
+    final timeline = this.timeline;
+    if (selectedEvents.isEmpty || timeline == null) return;
+
+    final events = List<Event>.from(selectedEvents);
+    final unstar = events.allStarred();
+
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = L10n.of(context);
+    final result = await showFutureLoadingDialog(
+      context: context,
+      future: () => toggleStarredEvents(events, timeline),
+    );
+    if (!mounted) return;
+    final failed = result.error != null;
+    messenger.showSnackBar(
+      SnackBar(
+        showCloseIcon: true,
+        content: Text(switch ((failed, unstar)) {
+          (true, _) => l10n.oopsSomethingWentWrong,
+          (false, true) => l10n.messagesUnstarred,
+          (false, false) => l10n.messagesStarred,
+        }),
+      ),
+    );
+    if (failed) return;
+    // The filter reads the index, so the list follows without a reload: a
+    // starred message shows up and an unstarred one disappears.
+    setState(() => selectedEvents.clear());
+  }
+
   Future<void> forwardEventsAction() async {
     if (selectedEvents.isEmpty) return;
     final timeline = this.timeline;
@@ -1335,9 +1512,15 @@ class ChatController extends State<ChatPageWithRoom>
     bool timelineReloaded = false,
   }) async {
     if (!mounted) return;
-    final foundEvent = timeline!.events.firstWhereOrNull(
-      (event) => event.eventId == eventId,
+    final timeline = this.timeline!;
+    final visible = visibleEvents(
+      timeline,
+      exceptionEventId: eventId,
+      threadId: activeThreadId,
     );
+    final foundEvent =
+        visible.firstWhereOrNull((event) => event.eventId == eventId) ??
+        timeline.events.firstWhereOrNull((event) => event.eventId == eventId);
 
     final threadRootId =
         foundEvent?.relationshipType == RelationshipTypes.thread
@@ -1347,19 +1530,27 @@ class ChatController extends State<ChatPageWithRoom>
       return scrollToEventId(threadRootId, highlightEvent: highlightEvent);
     }
 
-    final eventIndex = foundEvent == null
-        ? -1
-        : timeline!.events
-              .filterByVisibleInGui(
-                exceptionEventId: eventId,
-                threadId: activeThreadId,
-              )
-              .indexOf(foundEvent);
+    // The starred filter hides the target, so it has to be disabled to be able
+    // to scroll to it. Scrolling then starts once the list shows all messages.
+    if (onlyStarredMessages &&
+        (foundEvent == null || !foundEvent.isStarred())) {
+      setState(() => onlyStarredMessages = false);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => scrollToEventId(
+          eventId,
+          highlightEvent: highlightEvent,
+          timelineReloaded: timelineReloaded,
+        ),
+      );
+      return;
+    }
+
+    final eventIndex = foundEvent == null ? -1 : visible.indexOf(foundEvent);
 
     if (eventIndex == -1) {
       if (foundEvent != null || timelineReloaded) return;
       setState(() {
-        timeline = null;
+        this.timeline = null;
         _scrolledUp = false;
         loadTimelineFuture = _getTimeline(eventContextId: EventId(eventId))
             .onError(

@@ -6,6 +6,7 @@
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/starred_messages.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -77,9 +78,16 @@ class MessageReactions extends StatelessWidget {
                     if (evt.status.isSending) return;
                     showFutureLoadingDialog(
                       context: context,
-                      future: evt.status.isSent
-                          ? evt.redactEvent
-                          : evt.cancelSend,
+                      future: () async {
+                        await (evt.status.isSent
+                            ? evt.redactEvent()
+                            : evt.cancelSend());
+                        await updateStarredIndexForReaction(
+                          event,
+                          key: r.key,
+                          starred: false,
+                        );
+                      },
                     );
                   }
                 } else {
@@ -87,6 +95,11 @@ class MessageReactions extends StatelessWidget {
                     event.eventId,
                     r.key,
                     shortcode: r.shortcode,
+                  );
+                  updateStarredIndexForReaction(
+                    event,
+                    key: r.key,
+                    starred: true,
                   );
                 }
               },
