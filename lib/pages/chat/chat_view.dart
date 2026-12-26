@@ -78,6 +78,9 @@ class ChatView extends StatelessWidget {
             if (scrollUpBannerEventId != null && activeThreadId == null) {
               appbarBottomHeight += ChatAppBarListTile.fixedHeight;
             }
+            if (controller.onlyStarredMessages) {
+              appbarBottomHeight += ChatAppBarListTile.fixedHeight;
+            }
             return Scaffold(
               key: Key('chat_page'),
               extendBodyBehindAppBar: true,
@@ -252,7 +255,12 @@ class ChatView extends StatelessWidget {
                         icon: Icon(Icons.call_outlined),
                         onPressed: controller.startOrJoinVideoCall,
                       ),
-                    ChatSettingsPopupMenu(controller.room, true),
+                    ChatSettingsPopupMenu(
+                      controller.room,
+                      true,
+                      onToggleStarred: controller.toggleOnlyStarredMessages,
+                      onlyStarredMessages: controller.onlyStarredMessages,
+                    ),
                   ],
                 ],
                 bottom: PreferredSize(
@@ -261,6 +269,19 @@ class ChatView extends StatelessWidget {
                     mainAxisSize: .min,
                     children: [
                       PinnedEvents(controller),
+                      if (controller.onlyStarredMessages)
+                        ChatAppBarListTile(
+                          leading: Icon(
+                            Icons.star,
+                            size: 18,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          title: L10n.of(context).showOnlyStarredMessages,
+                          trailing: TextButton(
+                            onPressed: controller.toggleOnlyStarredMessages,
+                            child: Text(L10n.of(context).showAllMessages),
+                          ),
+                        ),
                       if (activeThreadId != null)
                         SizedBox(
                           height: ChatAppBarListTile.fixedHeight,

@@ -14,13 +14,26 @@ import 'package:matrix/matrix.dart';
 
 import 'matrix.dart';
 
-enum ChatPopupMenuActions { details, encryption, leave, search }
+enum ChatPopupMenuActions { details, encryption, leave, search, starred }
 
 class ChatSettingsPopupMenu extends StatefulWidget {
   final Room room;
   final bool displayChatDetails;
 
-  const ChatSettingsPopupMenu(this.room, this.displayChatDetails, {super.key});
+  /// Toggles the event list between all messages and the starred ones.
+  ///
+  /// Only the chat page can filter its timeline, so it is not offered in the
+  /// chat details.
+  final VoidCallback? onToggleStarred;
+  final bool onlyStarredMessages;
+
+  const ChatSettingsPopupMenu(
+    this.room,
+    this.displayChatDetails, {
+    super.key,
+    this.onToggleStarred,
+    this.onlyStarredMessages = false,
+  });
 
   @override
   ChatSettingsPopupMenuState createState() => ChatSettingsPopupMenuState();
@@ -85,6 +98,9 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
               case ChatPopupMenuActions.encryption:
                 context.go('/rooms/${widget.room.id}/encryption');
                 break;
+              case ChatPopupMenuActions.starred:
+                widget.onToggleStarred?.call();
+                break;
             }
           },
           itemBuilder: (BuildContext context) => [
@@ -107,6 +123,26 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                     const Icon(Icons.search_outlined),
                     const SizedBox(width: 12),
                     Text(L10n.of(context).search),
+                  ],
+                ),
+              ),
+            if (widget.onToggleStarred != null &&
+                widget.room.membership == .join)
+              PopupMenuItem<ChatPopupMenuActions>(
+                value: ChatPopupMenuActions.starred,
+                child: Row(
+                  children: [
+                    Icon(
+                      widget.onlyStarredMessages
+                          ? Icons.star
+                          : Icons.star_outline,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      widget.onlyStarredMessages
+                          ? L10n.of(context).showAllMessages
+                          : L10n.of(context).showOnlyStarredMessages,
+                    ),
                   ],
                 ),
               ),

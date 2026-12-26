@@ -13,7 +13,6 @@ import 'package:fluffychat/pages/chat/chat_invite_preview.dart';
 import 'package:fluffychat/pages/chat/encryption_info.dart';
 import 'package:fluffychat/pages/chat/seen_by_row.dart';
 import 'package:fluffychat/pages/chat/typing_indicators.dart';
-import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,11 +33,51 @@ class ChatEventList extends StatelessWidget {
       return const Center(child: CupertinoActivityIndicator());
     }
 
+    final theme = Theme.of(context);
     final horizontalPadding = FluffyThemes.isColumnMode(context) ? 8.0 : 0.0;
 
-    final events = timeline.events.filterByVisibleInGui(
+    final events = controller.visibleEvents(
+      timeline,
       threadId: controller.activeThreadId,
     );
+
+    if (controller.onlyStarredMessages && events.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            mainAxisSize: .min,
+            children: [
+              if (controller.loadingStarredEvents)
+                const CircularProgressIndicator.adaptive(strokeWidth: 2)
+              else
+                Text(
+                  L10n.of(context).noStarredMessages,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              if (!controller.loadingStarredEvents)
+                TextButton.icon(
+                  onPressed: controller.toggleOnlyStarredMessages,
+                  icon: const Icon(Icons.star_outline),
+                  label: Text(L10n.of(context).showAllMessages),
+                ),
+              // A long index is loaded in pages, so an empty page may still
+              // have more starred messages after it.
+              if (!controller.loadingStarredEvents &&
+                  controller.hasMoreStarredEvents)
+                TextButton.icon(
+                  onPressed: controller.loadStarredEvents,
+                  icon: const Icon(Icons.arrow_upward_outlined),
+                  label: Text(L10n.of(context).loadMore),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
 
     // create a map of eventId --> index to greatly improve performance of
     // ListView's findChildIndexCallback
@@ -81,7 +120,11 @@ class ChatEventList extends StatelessWidget {
               // Only request more events once the footer is in view:
               sliver: SliverLayoutBuilder(
                 builder: (context, constraints) {
-                  if (timeline.canRequestFuture &&
+                  // The starred filter keeps the list short, so paginating
+                  // automatically would request page after page without ever
+                  // filling the viewport. There it only loads on demand.
+                  if (!controller.onlyStarredMessages &&
+                      timeline.canRequestFuture &&
                       !timeline.isRequestingFuture &&
                       constraints.remainingCacheExtent > 0) {
                     WidgetsBinding.instance.addPostFrameCallback(
@@ -89,8 +132,22 @@ class ChatEventList extends StatelessWidget {
                     );
                   }
                   return SliverToBoxAdapter(
-                    child: timeline.canRequestFuture
-                        ? Center(
+                    child:
+                        controller.onlyStarredMessages ||
+                            !timeline.canRequestFuture
+                        ? Column(
+                            mainAxisSize: .min,
+                            children: [
+                              if (events.isNotEmpty)
+                                SeenByRow(
+                                  event: events.first,
+                                  timeline: timeline,
+                                ),
+                              TypingIndicators(controller),
+                              EncryptionInfo(room: controller.room),
+                            ],
+                          )
+                        : Center(
                             child: TextButton.icon(
                               onPressed: timeline.isRequestingFuture
                                   ? null
@@ -102,18 +159,6 @@ class ChatEventList extends StatelessWidget {
                                   : const Icon(Icons.arrow_downward_outlined),
                               label: Text(L10n.of(context).loadMore),
                             ),
-                          )
-                        : Column(
-                            mainAxisSize: .min,
-                            children: [
-                              if (events.isNotEmpty)
-                                SeenByRow(
-                                  event: events.first,
-                                  timeline: timeline,
-                                ),
-                              TypingIndicators(controller),
-                              EncryptionInfo(room: controller.room),
-                            ],
                           ),
                   );
                 },
@@ -185,6 +230,11 @@ class ChatEventList extends StatelessWidget {
               sliver: SliverLayoutBuilder(
                 builder: (context, constraints) {
                   if (controller.activeThreadId == null &&
+                      // The starred filter keeps the list short, so paginating
+                      // automatically would request page after page without
+                      // ever filling the viewport. There it only loads on
+                      // demand.
+                      !controller.onlyStarredMessages &&
                       timeline.canRequestHistory &&
                       !timeline.isRequestingHistory &&
                       constraints.remainingCacheExtent > 0) {
@@ -193,9 +243,26 @@ class ChatEventList extends StatelessWidget {
                     );
                   }
                   return SliverToBoxAdapter(
-                    child:
-                        controller.activeThreadId != null ||
-                            !timeline.canRequestHistory
+                    child: controller.onlyStarredMessages
+                        ? Center(
+                            child: controller.hasMoreStarredEvents
+                                ? TextButton.icon(
+                                    onPressed: controller.loadingStarredEvents
+                                        ? null
+                                        : controller.loadStarredEvents,
+                                    icon: controller.loadingStarredEvents
+                                        ? CircularProgressIndicator.adaptive(
+                                            strokeWidth: 2,
+                                          )
+                                        : const Icon(
+                                            Icons.arrow_upward_outlined,
+                                          ),
+                                    label: Text(L10n.of(context).loadMore),
+                                  )
+                                : const SizedBox.shrink(),
+                          )
+                        : controller.activeThreadId != null ||
+                              !timeline.canRequestHistory
                         ? const SizedBox.shrink()
                         : Center(
                             child: TextButton.icon(
